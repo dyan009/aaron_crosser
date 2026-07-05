@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>今日总结 - 个人传输站</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="shell">
+    {% include "_topbar.html" %}
+
+    {% for message in auth_messages %}
+      <div class="status {{ message.level }}">{{ message.text }}</div>
+    {% endfor %}
+
+    <section class="hero hero-compact daily-hero">
+      <span class="eyebrow">DAILY WORK LOG</span>
+      <h1>每天留下一份工作总结</h1>
+      <p class="subtitle">
+        这页专门用来记录当天完成了什么、卡在哪里、明天准备推进什么。默认打开今天，你也可以切换日期补写历史记录。
+      </p>
+      <div class="hero-meta">
+        <span>当前日期：<strong>{{ selected_date }}</strong></span>
+        {% if daily_log.updated_at %}
+          <span>最近保存：<strong>{{ daily_log.updated_at }}</strong></span>
+        {% else %}
+          <span>最近保存：<strong>今天还没写</strong></span>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="grid daily-grid">
+      <div class="card">
+        <div class="section-head">
+          <h2>填写日报</h2>
+          <p>建议按结果、问题、下一步来写，后面自己回看会很清楚。</p>
+        </div>
+
+        {% for message in daily_messages %}
+          <div class="status {{ message.level }}">{{ message.text }}</div>
+        {% endfor %}
+
+        <div class="daily-date-bar">
+          <a class="button-secondary button-link" href="{{ url_for('daily_page', date=previous_date) }}">前一天</a>
+          <form action="{{ url_for('daily_page') }}" method="get" class="daily-date-form">
+            <label class="field">
+              <span>查看日期</span>
+              <input type="date" name="date" value="{{ selected_date }}">
+            </label>
+            <button type="submit">切换</button>
+          </form>
+          <a class="button-secondary button-link" href="{{ url_for('daily_page', date=next_date) }}">后一天</a>
+        </div>
+
+        <form action="{{ url_for('save_daily_log') }}" method="post">
+          <input type="hidden" name="log_date" value="{{ selected_date }}">
+          <label class="field">
+            <span>今天完成了什么</span>
+            <textarea name="completed" class="daily-textarea" placeholder="例如：完成需求开发、修复线上问题、推进联调、整理文档...">{{ daily_log.completed }}</textarea>
+          </label>
+          <label class="field">
+            <span>遇到的问题 / 风险</span>
+            <textarea name="blockers" class="daily-textarea" placeholder="例如：接口未返回预期字段、需求边界不清、测试环境不稳定...">{{ daily_log.blockers }}</textarea>
+          </label>
+          <label class="field">
+            <span>明天的计划</span>
+            <textarea name="next_plan" class="daily-textarea" placeholder="例如：补测试、继续联调、跟进反馈、拆下一个需求...">{{ daily_log.next_plan }}</textarea>
+          </label>
+          <label class="field">
+            <span>备注 / 灵感</span>
+            <textarea name="notes" class="daily-textarea daily-notes" placeholder="可以记录会议结论、想到的优化点、需要同步的人和事...">{{ daily_log.notes }}</textarea>
+          </label>
+          <div class="actions">
+            <button type="submit">保存今天的总结</button>
+            {% if selected_date != today_date %}
+              <a class="button-secondary button-link" href="{{ url_for('daily_page') }}">回到今天</a>
+            {% endif %}
+          </div>
+        </form>
+      </div>
+
+      <div class="daily-side">
+        <section class="card daily-panel">
+          <div class="section-head">
+            <h2>填写提示</h2>
+            <p>如果不想写得太散，可以按这个节奏快速过一遍。</p>
+          </div>
+          <div class="daily-tips">
+            <div class="daily-tip">
+              <strong>先写结果</strong>
+              <p>今天做完了哪些事情，最好写出具体产出，而不是只写“开会”“沟通”。</p>
+            </div>
+            <div class="daily-tip">
+              <strong>再写阻塞</strong>
+              <p>把问题写具体，方便之后回看时知道当时卡点在哪里。</p>
+            </div>
+            <div class="daily-tip">
+              <strong>最后写下一步</strong>
+              <p>明天打开这页时，直接就知道第一件该做什么。</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="card daily-panel">
+          <div class="section-head">
+            <h2>最近记录</h2>
+            <p>快速回看最近几天写过的内容。</p>
+          </div>
+          <div class="daily-history">
+            {% if recent_logs %}
+              {% for item in recent_logs %}
+                <a class="daily-history-item {% if item.log_date == selected_date %}active{% endif %}" href="{{ url_for('daily_page', date=item.log_date) }}">
+                  <div class="daily-history-head">
+                    <strong>{{ item.log_date }}</strong>
+                    <span>{{ item.updated_at }}</span>
+                  </div>
+                  <p>{{ item.preview }}</p>
+                </a>
+              {% endfor %}
+            {% else %}
+              <div class="empty-state">还没有历史总结，今天这条会成为第一条记录。</div>
+            {% endif %}
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

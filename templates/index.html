@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>个人传输站</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="shell">
+    {% include "_topbar.html" %}
+
+    {% for message in auth_messages %}
+      <div class="status {{ message.level }}">{{ message.text }}</div>
+    {% endfor %}
+
+    <section class="hero">
+      <span class="eyebrow">PERSONAL TRANSFER HUB</span>
+      <h1>上传文件，顺手同步文字</h1>
+      <p class="subtitle">
+        首页只保留最常用的两个动作：快速上传文件，以及在不同设备之间共享临时文字。更完整的文件整理和常用文本管理，放到上面的独立页面里。
+      </p>
+      <div class="hero-meta">
+        <span>本地访问：<strong>http://127.0.0.1:8000</strong></span>
+        {% if lan_url %}
+          <span>局域网访问：<strong>{{ lan_url }}</strong></span>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="grid home-grid">
+      <div class="card">
+        <div class="section-head">
+          <h2>上传文件</h2>
+          <p>支持拖拽上传、实时进度显示。上传完成后，去“文件”页面做分类和整理。</p>
+        </div>
+
+        <div id="uploadStatusList">
+          {% for message in upload_messages %}
+            <div class="status {{ message.level }}">{{ message.text }}</div>
+          {% endfor %}
+        </div>
+
+        <form action="{{ url_for('upload_files') }}" method="post" enctype="multipart/form-data" id="uploadForm">
+          <label class="field">
+            <span>已有分类</span>
+            <select name="existing_category" id="uploadCategorySelect">
+              {% for category in file_categories %}
+                <option value="{{ category }}">{{ category }}</option>
+              {% endfor %}
+              <option value="__custom__">手动输入新分类</option>
+            </select>
+          </label>
+          <label class="field" id="customCategoryField">
+            <span>自定义分类</span>
+            <input type="text" name="custom_category" id="customCategoryInput" placeholder="例如：视频、证件、项目资料">
+          </label>
+          <label class="dropzone" id="dropzone">
+            <span class="dropzone-title">拖拽文件到这里，或点击选择</span>
+            <span class="dropzone-note">单次上传大小上限 1GB</span>
+            <span class="dropzone-files" id="dropzoneFiles">还没有选择文件</span>
+            <input type="file" name="files" id="fileInput" multiple required>
+          </label>
+          <div class="upload-progress hidden" id="uploadProgressWrapper" aria-live="polite">
+            <div class="upload-progress-bar">
+              <div class="upload-progress-fill" id="uploadProgressFill"></div>
+            </div>
+            <div class="upload-progress-text" id="uploadProgressText">等待上传</div>
+          </div>
+          <div class="actions">
+            <button type="submit" id="uploadSubmit">开始上传</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h2>共享文字</h2>
+          <p>适合临时复制和跨设备传递。这个区域会自动刷新最新内容。</p>
+        </div>
+
+        <div id="clipboardStatusList">
+          {% for message in clipboard_messages %}
+            <div class="status {{ message.level }}">{{ message.text }}</div>
+          {% endfor %}
+        </div>
+
+        <form action="{{ url_for('save_clipboard_text') }}" method="post">
+          <textarea name="content" id="clipboardTextarea" placeholder="在这里输入或粘贴内容...">{{ clipboard_text }}</textarea>
+          <div class="actions">
+            <button type="submit">保存文字</button>
+            <button class="button-secondary" type="button" id="copyClipboard">复制当前内容</button>
+          </div>
+        </form>
+        <div class="footer-note">最近更新：<span id="clipboardUpdated">{{ clipboard_updated }}</span></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const copyButton = document.getElementById("copyClipboard");
+    const clipboardTextarea = document.getElementById("clipboardTextarea");
+    const clipboardUpdated = document.getElementById("clipboardUpdated");
+    const uploadForm = document.getElementById("uploadForm");
+    const fileInput = document.getElementById("fileInput");
+    const dropzone = document.getElementById("dropzone");
+    const dropzoneFiles = document.getElementById("dropzoneFiles");
+    const uploadSubmit = document.getElementById("uploadSubmit");
+    const uploadCategorySelect = document.getElementById("uploadCategorySelect");
+    const customCategoryField = document.getElementById("customCategoryField");
+    const customCategoryInput = document.getElementById("customCategoryInput");
+    const uploadStatusList = document.getElementById("uploadStatusList");
+    const uploadProgressWrapper = document.getElementById("uploadProgressWrapper");
+    const uploadProgressFill = document.getElementById("uploadProgressFill");
+    const uploadProgressText = document.getElementById("uploadProgressText");
+
+    let clipboardDirty = false;
+
+    const escapeHtml = (value) => value
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#39;");
+
+    const renderStatus = (target, message, level) => {
+      target.innerHTML = `<div class="status ${level}">${escapeHtml(message)}</div>`;
+    };
+
+    const clearStatus = (target) => {
+      target.innerHTML = "";
+    };
+
+    const syncCategoryMode = () => {
+      const isCustom = uploadCategorySelect.value === "__custom__";
+      customCategoryField.classList.toggle("hidden", !isCustom);
+      customCategoryInput.disabled = !isCustom;
+      if (!isCustom) {
+        customCategoryInput.value = "";
+      }
+    };
+
+    const updateSelectedFilesText = () => {
+      if (!fileInput.files || fileInput.files.length === 0) {
+        dropzoneFiles.textContent = "还没有选择文件";
+        return;
+      }
+      const names = Array.from(fileInput.files).map((file) => file.name);
+      dropzoneFiles.textContent = names.join("、");
+    };
+
+    const refreshClipboard = async () => {
+      if (clipboardDirty) {
+        return;
+      }
+      try {
+        const response = await fetch("/api/clipboard", {
+          headers: { Accept: "application/json" },
+          credentials: "same-origin",
+        });
+        if (!response.ok) {
+          return;
+        }
+        const data = await response.json();
+        clipboardTextarea.value = data.content ?? "";
+        clipboardUpdated.textContent = data.updated_at ?? "";
+      } catch (error) {
+      }
+    };
+
+    const uploadWithProgress = (event) => {
+      event.preventDefault();
+      if (!fileInput.files || fileInput.files.length === 0) {
+        renderStatus(uploadStatusList, "请先选择要上传的文件", "error");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("existing_category", uploadCategorySelect.value === "__custom__" ? "" : uploadCategorySelect.value);
+      formData.append("custom_category", uploadCategorySelect.value === "__custom__" ? customCategoryInput.value : "");
+      Array.from(fileInput.files).forEach((file) => {
+        formData.append("files", file);
+      });
+
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", uploadForm.action, true);
+      xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
+      xhr.setRequestHeader("Accept", "application/json");
+
+      uploadProgressWrapper.classList.remove("hidden");
+      uploadProgressFill.style.width = "0%";
+      uploadProgressText.textContent = "准备上传...";
+      uploadSubmit.disabled = true;
+      clearStatus(uploadStatusList);
+
+      xhr.upload.addEventListener("progress", (progressEvent) => {
+        if (!progressEvent.lengthComputable) {
+          uploadProgressText.textContent = "上传中...";
+          return;
+        }
+        const percent = Math.round((progressEvent.loaded / progressEvent.total) * 100);
+        uploadProgressFill.style.width = `${percent}%`;
+        uploadProgressText.textContent = `上传中 ${percent}%`;
+      });
+
+      xhr.addEventListener("load", () => {
+        uploadSubmit.disabled = false;
+        try {
+          const payload = JSON.parse(xhr.responseText);
+          if (xhr.status >= 200 && xhr.status < 300 && payload.ok) {
+            renderStatus(uploadStatusList, payload.message, "ok");
+            uploadProgressFill.style.width = "100%";
+            uploadProgressText.textContent = "上传完成";
+            fileInput.value = "";
+            updateSelectedFilesText();
+          } else {
+            renderStatus(uploadStatusList, payload.message || "上传失败，请重试", "error");
+            uploadProgressText.textContent = "上传失败";
+          }
+        } catch (error) {
+          renderStatus(uploadStatusList, "上传失败，请重试", "error");
+          uploadProgressText.textContent = "上传失败";
+        }
+      });
+
+      xhr.addEventListener("error", () => {
+        uploadSubmit.disabled = false;
+        renderStatus(uploadStatusList, "网络异常，上传失败", "error");
+        uploadProgressText.textContent = "上传失败";
+      });
+
+      xhr.send(formData);
+    };
+
+    if (copyButton) {
+      copyButton.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(clipboardTextarea.value);
+          copyButton.textContent = "已复制";
+          setTimeout(() => {
+            copyButton.textContent = "复制当前内容";
+          }, 1200);
+        } catch (error) {
+          copyButton.textContent = "复制失败";
+          setTimeout(() => {
+            copyButton.textContent = "复制当前内容";
+          }, 1200);
+        }
+      });
+    }
+
+    clipboardTextarea.addEventListener("input", () => {
+      clipboardDirty = true;
+    });
+
+    clipboardTextarea.addEventListener("blur", () => {
+      clipboardDirty = false;
+    });
+
+    fileInput.addEventListener("change", updateSelectedFilesText);
+    uploadCategorySelect.addEventListener("change", syncCategoryMode);
+    uploadForm.addEventListener("submit", uploadWithProgress);
+    syncCategoryMode();
+
+    ["dragenter", "dragover"].forEach((eventName) => {
+      dropzone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+    });
+
+    ["dragleave", "dragend", "drop"].forEach((eventName) => {
+      dropzone.addEventListener(eventName, (event) => {
+        event.preventDefault();
+        if (eventName === "drop" && event.dataTransfer?.files?.length) {
+          fileInput.files = event.dataTransfer.files;
+          updateSelectedFilesText();
+        }
+        dropzone.classList.remove("dragover");
+      });
+    });
+
+    setInterval(refreshClipboard, 4000);
+  </script>
+</body>
+</html>

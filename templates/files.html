@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>文件 - 个人传输站</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="shell">
+    {% include "_topbar.html" %}
+
+    {% for message in auth_messages %}
+      <div class="status {{ message.level }}">{{ message.text }}</div>
+    {% endfor %}
+
+    <section class="hero hero-compact">
+      <span class="eyebrow">FILE LIBRARY</span>
+      <h1>文件资料库</h1>
+      <p class="subtitle">
+        先浏览已有分类，再按分类筛选下面的文件列表。临时分类会单独放在页面最下方，并且每天自动清理。
+      </p>
+    </section>
+
+    <section class="card files-card">
+      <div class="section-head">
+        <h2>全部分类</h2>
+        <p>先看当前有哪些分类，再选择一个分类查看下面的文件。</p>
+      </div>
+      <div class="category-chips">
+        <a class="category-chip {% if not selected_category %}active{% endif %}" href="{{ url_for('files_page') }}">全部分类</a>
+        {% for category in file_categories %}
+          <a class="category-chip {% if category == selected_category %}active{% endif %}" href="{{ url_for('files_page', category=category) }}">{{ category }}</a>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="card files-card">
+      <div class="section-head">
+        <h2>{% if selected_category %}分类：{{ selected_category }}{% else %}全部文件{% endif %}</h2>
+        <p>下面展示当前分类对应的文件内容，可以随时改分类或删除。</p>
+      </div>
+
+      {% for message in upload_messages %}
+        <div class="status {{ message.level }}">{{ message.text }}</div>
+      {% endfor %}
+
+      <div class="file-list">
+        {% if files %}
+          {% for file in files %}
+            <article class="file-item file-item-rich">
+              <div class="file-meta">
+                <div class="file-name">{{ file.name }}</div>
+                <div class="file-sub">分类 {{ file.category }} · 大小 {{ file.size }} · 上传时间 {{ file.mtime }}</div>
+              </div>
+              <div class="item-actions">
+                <div class="action-row">
+                  <a class="button-link button-secondary" href="{{ url_for('download_file', filename=file.stored_name) }}">下载</a>
+                  <form action="{{ url_for('delete_file', file_id=file.id, category=selected_category) }}" method="post" class="compact-form">
+                    <button type="submit" class="button-danger">删除</button>
+                  </form>
+                </div>
+              </div>
+            </article>
+          {% endfor %}
+        {% else %}
+          <div class="empty-state">这个分类下还没有文件。</div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card files-card temp-card">
+      <div class="section-head">
+        <h2>临时分类</h2>
+        <p>这里的文件只适合短期中转。系统会在每天第一次访问时，自动清理前一天及更早上传的临时文件。</p>
+      </div>
+
+      <div class="file-list">
+        {% if temp_files %}
+          {% for file in temp_files %}
+            <article class="file-item file-item-rich">
+              <div class="file-meta">
+                <div class="file-name">{{ file.name }}</div>
+                <div class="file-sub">分类 {{ file.category }} · 大小 {{ file.size }} · 上传时间 {{ file.mtime }}</div>
+              </div>
+              <div class="item-actions">
+                <div class="action-row">
+                  <a class="button-link button-secondary" href="{{ url_for('download_file', filename=file.stored_name) }}">下载</a>
+                  <form action="{{ url_for('delete_file', file_id=file.id, category=selected_category) }}" method="post" class="compact-form">
+                    <button type="submit" class="button-danger">删除</button>
+                  </form>
+                </div>
+              </div>
+            </article>
+          {% endfor %}
+        {% else %}
+          <div class="empty-state">当前没有临时文件。</div>
+        {% endif %}
+      </div>
+    </section>
+  </main>
+</body>
+</html>

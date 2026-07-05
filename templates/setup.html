@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>初始化 - 个人传输站</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="login-body">
+  <main class="login-shell">
+    <section class="login-card">
+      <span class="eyebrow">FIRST START</span>
+      <h1 class="login-title">初始化管理员账号</h1>
+      <p class="login-subtitle">
+        这是第一次启动。请先创建一个用户名和密码，系统会把账号信息保存到本地 SQLite 数据库中。
+      </p>
+
+      {% for message in auth_messages %}
+        <div class="status {{ message.level }}">{{ message.text }}</div>
+      {% endfor %}
+
+      <form action="{{ url_for('setup') }}" method="post" class="login-form">
+        <label class="field">
+          <span>用户名</span>
+          <input type="text" name="username" placeholder="至少 3 个字符" required autocomplete="username">
+        </label>
+        <label class="field">
+          <span>密码</span>
+          <input type="password" name="password" placeholder="至少 6 个字符" required autocomplete="new-password">
+        </label>
+        <label class="field">
+          <span>确认密码</span>
+          <input type="password" name="confirm_password" placeholder="再次输入密码" required autocomplete="new-password">
+        </label>
+        <button type="submit">创建账号并进入</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

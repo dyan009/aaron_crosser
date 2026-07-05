@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>常用文本 - 个人传输站</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="shell">
+    {% include "_topbar.html" %}
+
+    {% for message in auth_messages %}
+      <div class="status {{ message.level }}">{{ message.text }}</div>
+    {% endfor %}
+
+    <section class="hero hero-compact">
+      <span class="eyebrow">TEXT LIBRARY</span>
+      <h1>常用文本库</h1>
+      <p class="subtitle">
+        布局和文件页保持一致。上面先看全部分类，下面再展示当前分类里的常用文本内容。
+      </p>
+    </section>
+
+    <section class="card files-card">
+      <div class="section-head">
+        <h2>全部分类</h2>
+        <p>先看当前有哪些文本分类，再选择一个分类查看下面的内容。</p>
+      </div>
+      <div class="category-chips">
+        <a class="category-chip {% if not selected_category %}active{% endif %}" href="{{ url_for('texts_page') }}">全部分类</a>
+        {% for category in text_categories %}
+          <a class="category-chip {% if category == selected_category %}active{% endif %}" href="{{ url_for('texts_page', category=category) }}">{{ category }}</a>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="card files-card">
+      <div class="section-head">
+        <h2>{% if selected_category %}分类：{{ selected_category }}{% else %}全部文本{% endif %}</h2>
+        <p>下面展示当前分类对应的常用文本，布局和文件页保持一致。</p>
+      </div>
+
+      <div class="knowledge-list">
+        {% if quick_texts %}
+          {% for item in quick_texts %}
+            <article class="knowledge-item">
+              <div class="knowledge-head">
+                <div>
+                  <div class="file-name">{{ item.title }}</div>
+                  <div class="file-sub">分类 {{ item.category }} · 更新于 {{ item.updated_at }}</div>
+                </div>
+                <form action="{{ url_for('delete_quick_text', text_id=item.id, category=selected_category) }}" method="post" class="compact-form">
+                  <button type="submit" class="button-danger">删除</button>
+                </form>
+              </div>
+              <pre class="knowledge-content">{{ item.content }}</pre>
+            </article>
+          {% endfor %}
+        {% else %}
+          <div class="empty-state">这个分类下还没有常用文本。</div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card files-card">
+      <div class="section-head">
+        <h2>新增常用文本</h2>
+        <p>把长期需要反复复制的内容固化下来，方便不同设备反复使用。</p>
+      </div>
+
+      {% for message in library_messages %}
+        <div class="status {{ message.level }}">{{ message.text }}</div>
+      {% endfor %}
+
+      <form action="{{ url_for('save_quick_text', category=selected_category) }}" method="post">
+        <label class="field">
+          <span>标题</span>
+          <input type="text" name="title" placeholder="例如：公司 Wi-Fi、报销说明、项目模板" required>
+        </label>
+        <label class="field">
+          <span>已有分类</span>
+          <select name="existing_text_category" id="textCategorySelect">
+            {% for category in text_categories %}
+              <option value="{{ category }}" {% if category == (selected_category or default_text_category) %}selected{% endif %}>{{ category }}</option>
+            {% endfor %}
+            <option value="__custom__" {% if (selected_category or default_text_category) not in text_categories %}selected{% endif %}>手动输入新分类</option>
+          </select>
+        </label>
+        <label class="field {% if (selected_category or default_text_category) in text_categories %}hidden{% endif %}" id="customTextCategoryField">
+          <span>自定义分类</span>
+          <input type="text" name="custom_text_category" id="customTextCategoryInput" placeholder="例如：网络、工作、家庭、知识" value="{% if (selected_category or default_text_category) not in text_categories %}{{ selected_category or default_text_category }}{% endif %}">
+        </label>
+        <label class="field">
+          <span>内容</span>
+          <textarea name="content" placeholder="输入要长期保存的内容..." required></textarea>
+        </label>
+        <div class="actions">
+          <button type="submit">保存到文本库</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    const textCategorySelect = document.getElementById("textCategorySelect");
+    const customTextCategoryField = document.getElementById("customTextCategoryField");
+    const customTextCategoryInput = document.getElementById("customTextCategoryInput");
+
+    const syncTextCategoryMode = () => {
+      const isCustom = textCategorySelect.value === "__custom__";
+      customTextCategoryField.classList.toggle("hidden", !isCustom);
+      customTextCategoryInput.disabled = !isCustom;
+      if (!isCustom) {
+        customTextCategoryInput.value = "";
+      }
+    };
+
+    textCategorySelect.addEventListener("change", syncTextCategoryMode);
+    syncTextCategoryMode();
+  </script>
+</body>
+</html>

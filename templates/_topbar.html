@@ -1,0 +1,12 @@
+<header class="topbar">
+  <div class="topbar-user">已登录：<strong>{{ current_user }}</strong></div>
+  <nav class="tab-nav" aria-label="主导航">
+    <a class="tab-link {% if active_tab == 'home' %}active{% endif %}" href="{{ url_for('index') }}">首页</a>
+    <a class="tab-link {% if active_tab == 'files' %}active{% endif %}" href="{{ url_for('files_page') }}">文件</a>
+    <a class="tab-link {% if active_tab == 'texts' %}active{% endif %}" href="{{ url_for('texts_page') }}">常用文本</a>
+    <a class="tab-link {% if active_tab == 'daily' %}active{% endif %}" href="{{ url_for('daily_page') }}">今日总结</a>
+  </nav>
+  <form action="{{ url_for('logout') }}" method="post" class="logout-form">
+    <button class="button-secondary" type="submit">退出登录</button>
+  </form>
+</header>
